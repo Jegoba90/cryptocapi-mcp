@@ -146,7 +146,10 @@ export function registerTools(server: McpServer, client: CryptoCapiClient): void
         'En Radar, `analysis.detailed_report` lo escribe Python: primero la matemática del último ' +
         'día cerrado y después, por cada nota de prensa de las últimas 48 horas, «<medio> informa ' +
         'que…» (una línea de un modelo de lenguaje que pasó la verificación contra la nota: cada ' +
-        'cifra y cada nombre propio están en ella) o «<medio> titula: «…»» (la línea no pasó y sale ' +
+        'cifra, con su unidad, y cada nombre propio están en ella, un movimiento va en el mismo ' +
+        'sentido que en la nota, y la línea no da el precio del activo ni una causa propia; la ' +
+        'verificación es léxica, lee palabras y cifras, no el sentido) o «<medio> titula: «…»» ' +
+        '(la línea no pasó y sale ' +
         'el titular tal cual). Cada nota trae su enlace en `sources_verified`. El sentimiento lo da ' +
         'el z_score, no el modelo. No le atribuyas a un medio más de lo que dice su línea. ' +
         'Las stablecoins se leen por la distancia de su último cierre al dólar, no por el z_score. ' +
