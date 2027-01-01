@@ -21,7 +21,7 @@ npm run contrato
 
 [`scripts/contrato.ts`](../../scripts/contrato.ts) pega a la API **real** con la
 key pública de demostración y verifica que lo copiado acá siga siendo cierto: que
-los dos sellos validen contra `AuditTrailSchema`, que los 403 traigan su `code`
+los tres sellos validen contra `AuditTrailSchema`, que los 403 traigan su `code`
 **plano** y su `required_product`, y que el alcance de la demo key sea el que la
 documentación promete. Corre además solo, una vez por día, desde
 [`.github/workflows/contrato.yml`](../../.github/workflows/contrato.yml), y abre un
@@ -31,11 +31,11 @@ Distingue «el contrato se movió» (sale con 1) de «no se pudo verificar por r
 limit o red» (sale con 2). No es un detalle: una reja que acusa al backend cada
 vez que la limitan se vuelve ruido y se deja de leer.
 
-**Lo que el chequeo no alcanza:** con la demo key, `get_signal` y `scan_market`
-solo se ven en su forma 403. Eso igual tiene valor —ese 403 ES parte del contrato
-que el paquete traduce— pero sus caminos felices quedan sin cubrir salvo que se le
-pase una key paga en `CRYPTOCAPI_API_KEY`. Y del enum de sellos queda sin ver
-`output_seal`, que la demo key no produce.
+**Lo que el chequeo no alcanza:** con la demo key, `scan_market` solo se ve en su
+forma 403. Eso igual tiene valor, porque ese 403 es parte del contrato que el
+paquete traduce, pero su camino feliz queda sin cubrir salvo que se le pase una
+key paga en `CRYPTOCAPI_API_KEY`. Tampoco se ven los códigos de un par sin señal:
+la demo solo abre `BTCUSDT` y `ETHUSDT`, y los dos la tienen.
 
 Al tocar `shared/schemas` o los códigos de error del backend sigue conviniendo
 venir a mirar acá; la diferencia es que ahora, si nadie mira, el chequeo avisa.
@@ -47,6 +47,7 @@ Sólo se copia lo que el paquete necesita para decidir, no el contrato entero.
 | Fecha | Qué cambió en el origen | Qué se copió acá |
 | :--- | :--- | :--- |
 | 2026-08-28 | `ErrorDetails` de `backend/src/api/middlewares/error.ts` suma `PRODUCT_NOT_ACTIVE`, que las tres rutas de quant emiten cuando la key compró el motor y el pase venció | `PRODUCT_NOT_ACTIVE` en `KNOWN_ERROR_CODES`, más su rama de traducción en `../errors.ts` |
+| 2027-01-01 | Quant Pro dice por qué un par no tiene señal: `PAIR_NOT_FOUND`, `NO_CURRENT_CANDLES` y `PEGGED_PAIR` (404), y `MARKET_DATA_UNAVAILABLE` (503). En producción desde el 2026-12-24 | Los cuatro en `KNOWN_ERROR_CODES`, más sus ramas en `../errors.ts` |
 
 Esta tabla es el sustituto pobre del chequeo automático: sirve para auditar la
 deriva hacia atrás, no para evitarla.

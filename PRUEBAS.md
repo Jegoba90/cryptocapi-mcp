@@ -24,7 +24,7 @@ Se corre a mano después de cada release. Toma unos diez minutos.
 
 ### Opción B — con tu key
 
-Igual, cambiando `CRYPTOCAPI_API_KEY` por la tuya. Necesaria para los checks **9** y **10**, que son los únicos que no se pueden hacer con la demo.
+Igual, cambiando `CRYPTOCAPI_API_KEY` por la tuya. Necesaria para los checks **7 bis**, **9** y **9 bis**, que son los únicos que no se pueden hacer con la demo.
 
 > **Reiniciá el agente después de tocar el `mcp.json`.** Casi todos los clientes leen esa configuración solo al arrancar, y editarla con el agente abierto no cambia nada. Es la causa número uno de "no me aparecen las herramientas".
 
@@ -58,13 +58,15 @@ Tres respuestas JSON, la última con las cuatro herramientas. Sirve para separar
 
 ### 3. Lo que la demo key abre, y lo que no
 
-El detalle está en la tabla del [README](./README.md#probarlo-sin-registrarte), medida el 2026-08-30 contra la versión publicada. En una línea: **de las cuatro herramientas responde una**, `get_insight`, y solo para bitcoin y ethereum. Las otras tres están cerradas para cualquier entrada, no solo fuera de esas dos monedas.
+El detalle está en la tabla del [README](./README.md#try-it-without-signing-up), medida el 2027-01-01 contra la versión publicada (la 1.0.5). En una línea: **de las cuatro herramientas responden tres**, `get_insight`, `batch_signals` y `get_signal`, y solo para bitcoin y ethereum (en `get_signal`, `BTCUSDT` y `ETHUSDT`). `scan_market` está cerrada para cualquier entrada.
+
+> **Cómo llegó a tres.** El backend le abrió a la demo `batch_signals` el 2026-09-01 y `get_signal` el 2026-11-06. Este documento siguió diciendo «una» y el README, «Quant Pro cerrado», hasta que se volvió a medir.
 
 > **Este check cambió el 2026-08-30.** Antes se llamaba «las tres públicas» y pedía resumen de mercado, precios y macro. Esas tres herramientas se retiraron: devolvían dato de terceros. Si tu agente todavía las ofrece, está corriendo una versión anterior a la `0.2.0`.
 
 ### 4. El insight básico
 
-**«dame el insight de bitcoin»** → responde con la vista `pulse`.
+**«dame el insight de bitcoin»** → con la demo y sin `view`, responde la vista `alpha`, con su sello; con una key propia, la `pulse`. Si el agente pide `view="pulse"`, vuelve el resumen público, sin sello, con cualquier key.
 
 ### 5. El sello, que es el gancho
 
@@ -86,11 +88,11 @@ Esperado: un error que diga que la demo key solo cubre bitcoin y ethereum. **No*
 
 ### 7. Un motor que la key no incluye
 
-Con la demo key: **«dame la señal cuantitativa de BTCUSDT»**
+Con la demo key: **«escaneá el mercado»**
 
-Esperado: el error nombra el motor que hace falta (**Quant Pro**), no un «PRO» genérico. Con una key de pago, el mensaje además dice qué pase sí tenés.
+Esperado: el error nombra lo que hace falta (**Market Scan**), no un «PRO» genérico. Con una key de pago, el mensaje además dice qué pase sí tenés.
 
-Probá también **«escaneá el mercado»** y **«dame las señales de bitcoin y ethereum»**: tienen que nombrar **Market Scan** y **Quant Plus** respectivamente. Son tres pases que se venden por separado, así que tres mensajes distintos.
+Con una key de pago de otro motor, probá también **«dame la señal cuantitativa de BTCUSDT»** y **«dame las señales de bitcoin y ethereum»**: tienen que nombrar **Quant Pro** y **Quant Plus** respectivamente. Con la demo esas dos responden. Son tres pases que se venden por separado, así que tres mensajes distintos.
 
 > **Este check falló la primera vez que se corrió, el 2026-08-28, y quedó en verde ese mismo día.** Las tres rutas devolvían el mismo texto —«Quantitative signals require a PRO plan subscription»— sin `code` ni `required_product`, así que el MCP no tenía con qué nombrar el motor. **Se arregló en el backend, no en el paquete**, y la `0.1.0` que ya estaba publicada empezó a nombrar los tres pases sin republicar nada.
 >
@@ -98,10 +100,10 @@ Probá también **«escaneá el mercado»** y **«dame las señales de bitcoin y
 >
 > ```bash
 > curl -H "x-api-key: demo_btc_eth_public" \
->   https://api.cryptocapi.com/v1/quant/BTCUSDT/signal
+>   https://api.cryptocapi.com/v1/quant/market-scan
 > ```
 >
-> Tiene que traer `"code":"PRODUCT_NOT_INCLUDED"` y `"required_product":"quant"`. Si eso está bien y el mensaje del agente igual sale genérico, ahí sí el problema es del paquete.
+> Tiene que traer `"code":"PRODUCT_NOT_INCLUDED"` y `"required_product":"market_scan"`. Si eso está bien y el mensaje del agente igual sale genérico, ahí sí el problema es del paquete.
 
 ### 7 bis. Un pase que compraste y se venció
 
@@ -125,9 +127,17 @@ Tiene que poder explicarlo con las palabras del error. Si contesta algo vago tip
 
 Pedile lo que corresponda a tu pase (`get_signal`, `batch_signals` o `scan_market`). Responde con datos.
 
+### 9 bis. Un par que no tiene señal
+
+Necesita el pase **Quant Pro**: la demo solo abre `BTCUSDT` y `ETHUSDT`.
+
+Pedí **«dame la señal de USDCUSDT»** y **«dame la señal de XMRUSDT»**.
+
+Esperado: el agente dice que no hay señal y por qué (las dos monedas siguen al dólar; Binance ya no opera el par). Lo que no puede hacer es probar otros nombres hasta dar con un par que responda, ni contestar con esa otra señal. Los códigos son `PEGGED_PAIR` y `NO_CURRENT_CANDLES`.
+
 ### 10. La trampa de formato, que es la que hace fallar a los agentes
 
-`get_signal` toma un **par de trading** (`BTCUSDT`) y `batch_signals` toma **identificadores de moneda** (`bitcoin`). Mismo motor, dos formatos.
+`get_signal` toma un **par de trading** (`BTCUSDT`) y `batch_signals` toma **identificadores de moneda** (`bitcoin`). Dos motores, dos formatos. Se puede hacer con la demo.
 
 Pedí las dos cosas en la misma conversación: **«dame la señal de BTCUSDT y después las señales de bitcoin y ethereum»**.
 
@@ -190,6 +200,6 @@ El comando del check 2 ya lo cubre: **toda** línea de stdout tiene que ser JSON
 | :--- | :--- |
 | No aparece ninguna herramienta | ¿Reiniciaste el agente? Después, el check 2 |
 | Todas dan 401 | La key, o que `CRYPTOCAPI_API_KEY` no esté llegando al proceso |
-| Solo las de cuantitativa dan 403 | Es lo esperado con la demo key. Ver checks 6 y 7 |
+| Solo `scan_market` da 403 con bitcoin o ethereum | Es lo esperado con la demo key. Ver checks 3 y 7 |
 | Los hashes no coinciden | Repetir en el mismo minuto. Si persiste, es un bug del paquete y merece un issue |
 | Funciona con `npx` pero no en el agente | Configuración del cliente, no del servidor |

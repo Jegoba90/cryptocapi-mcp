@@ -19,7 +19,7 @@
       "environmentVariables": [
         {
           "name": "CRYPTOCAPI_API_KEY",
-          "description": "CryptoCapi API key. Optional: without it, the public demo key demo_btc_eth_public is used, which serves bitcoin and ethereum analysis with no sign-up. Your own key opens the rest of the universe, the Quant Pro engine and Market Scan.",
+          "description": "CryptoCapi API key. Optional: without it, the public demo key demo_btc_eth_public is used, which serves bitcoin and ethereum on the three engines with no sign-up. Your own key opens the rest of the universe and Market Scan.",
           "isRequired": false,
           "isSecret": true,
           "format": "string",

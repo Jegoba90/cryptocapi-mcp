@@ -3,7 +3,7 @@
  * es la única fuente (plan §4.3).
  */
 
-/** Key pública del repo open source. Sirve Radar Alpha solo para BTC y ETH. */
+/** Key pública del repo open source. Sirve los tres motores, solo para BTC y ETH. */
 export const DEMO_API_KEY = 'demo_btc_eth_public';
 
 const DEFAULT_BASE_URL = 'https://api.cryptocapi.com/v1';

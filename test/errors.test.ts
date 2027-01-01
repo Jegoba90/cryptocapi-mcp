@@ -176,6 +176,100 @@ test('5xx aclara que no es culpa de la key ni de los argumentos', () => {
   assert.match(text, /No es un problema de la key/);
 });
 
+// ===========================================================================
+// Quant Pro dice por qué un par no tiene señal (2026-12-24). Los mensajes son
+// los que manda `collector/quant/errors.py` en el repo de CryptoCapi.
+// ===========================================================================
+
+test('un par bien escrito que no tiene señal no manda a revisar el nombre', () => {
+  // Hasta la 1.0.5 estos dos terminaban en «revisá el identificador». El agente
+  // probaba nombres hasta dar con otro par y contestaba con esa otra señal.
+  const casos = [
+    {
+      code: 'NO_CURRENT_CANDLES',
+      message:
+        'No signal for XMRUSDT: Binance is not trading it now. Its last 1d candle opened on 2024-02-20 00:00 UTC.',
+    },
+    {
+      code: 'PEGGED_PAIR',
+      message:
+        'No signal for USDCUSDT: both sides are pegged to the dollar, so its moves are noise around 1, not a trend.',
+    },
+  ];
+  for (const caso of casos) {
+    const text = explainHttpError(response(404, { status: 'error', ...caso }));
+    assert.ok(text.startsWith(caso.message), 'el motivo de la API va primero y entero');
+    assert.match(text, /bien escrito/);
+    assert.match(text, /sin probar otros nombres/);
+    assert.doesNotMatch(text, /Revisá el identificador/, `${caso.code} no es un error de tipeo`);
+    assert.match(text, new RegExp(`code: ${caso.code}$`));
+  }
+});
+
+test('un par que no existe explica el formato, no el de una moneda', () => {
+  const text = explainHttpError(
+    response(404, {
+      status: 'error',
+      code: 'PAIR_NOT_FOUND',
+      message:
+        "Binance has no spot pair 'BITCOIN'. Quant Pro takes trading pairs such as BTCUSDT, not coin ids.",
+    })
+  );
+  assert.match(text, /BTCUSDT/);
+  assert.doesNotMatch(text, /bien escrito/, 'acá el par SÍ puede estar mal');
+  assert.match(text, /code: PAIR_NOT_FOUND$/);
+});
+
+test('un 404 sin código conserva el consejo de siempre', () => {
+  const text = explainHttpError(response(404, { status: 'error', message: 'Coin not found' }));
+  assert.match(text, /Revisá el identificador/);
+});
+
+test('si Binance no contestó, dice que se reintente y no que la API está rota', () => {
+  // La API pide «try again in a few seconds» y el paquete contestaba «reintentar
+  // ya, no»: dos instrucciones opuestas sobre el mismo error.
+  const text = explainHttpError(
+    response(503, {
+      status: 'error',
+      code: 'MARKET_DATA_UNAVAILABLE',
+      message:
+        'Binance did not answer, so there is no signal right now. The pair is not the problem: try again in a few seconds.',
+    })
+  );
+  assert.match(text, /Binance did not answer/);
+  assert.match(text, /Reintentá una vez/);
+  assert.doesNotMatch(text, /error interno|reintentar ya, no/);
+  assert.match(text, /code: MARKET_DATA_UNAVAILABLE$/);
+});
+
+test('un 5xx sin ese código no muestra el mensaje del servidor', () => {
+  // El backend puede mandar en un 503 un texto pensado para quien lo opera.
+  const text = explainHttpError(
+    response(503, { status: 'error', message: 'No se pudo conectar al contenedor interno.' })
+  );
+  assert.doesNotMatch(text, /contenedor/);
+  assert.match(text, /error interno/);
+});
+
+test('la demo nombra los tres motores, y en get_signal los dos pares', () => {
+  for (const r of [
+    response(401, { status: 'error', message: 'Unauthorized' }),
+    response(403, { status: 'error', message: 'Invalid API Key' }),
+  ]) {
+    assert.match(explainHttpError(r), /Radar, Quant Plus y Quant Pro/);
+  }
+  // Quien pide get_signal("bitcoin") con la demo lee que bitcoin está permitido:
+  // sin los pares, el mensaje no explica por qué falló.
+  const text = explainHttpError(
+    response(403, {
+      status: 'error',
+      code: 'DEMO_COIN_RESTRICTED',
+      message: 'The public demo key only supports bitcoin and ethereum.',
+    })
+  );
+  assert.match(text, /BTCUSDT y ETHUSDT/);
+});
+
 test('el timeout apunta a la variable, y avisa que REEMPLAZA en vez de sumarse', () => {
   // El mensaje llega con el presupuesto que de verdad cortó (ver http.test.ts).
   const text = explainRequestError(

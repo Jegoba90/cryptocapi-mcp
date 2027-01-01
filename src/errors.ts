@@ -14,6 +14,15 @@ import { ApiErrorBodySchema, KNOWN_ERROR_CODES, type ApiErrorBody } from './cont
 
 const TRIAL_URL = 'https://www.cryptocapi.com';
 
+/**
+ * Lo que abre la key pública. En un solo lugar: estaba escrito dos veces, y las
+ * dos siguieron diciendo «Radar y Quant Plus» cuando la demo ya abría Quant Pro
+ * (desde el 2026-11-06).
+ */
+const SIN_REGISTRO =
+  'Sin registro, la key pública demo_btc_eth_public sirve los tres motores ' +
+  '(Radar, Quant Plus y Quant Pro) para bitcoin y ethereum.';
+
 /** Los nombres comerciales, iguales a los que ve el cliente al comprar. */
 const PRODUCT_LABELS: Record<string, string> = {
   pulse: 'Radar Pulse',
@@ -143,6 +152,41 @@ export function explainHttpError(response: ApiResponse): string {
   return body?.code ? `${text}\n\ncode: ${body.code}` : text;
 }
 
+/**
+ * Qué hacer con un 404, según su `code`.
+ *
+ * Hasta la 1.0.5 todos terminaban en «revisá el identificador». Con
+ * `NO_CURRENT_CANDLES` y `PEGGED_PAIR` el par está bien escrito, así que ese
+ * consejo mandaba al agente a probar nombres hasta dar con otro par y contestar
+ * con la señal equivocada.
+ */
+function consejoPara404(code: string | undefined): string {
+  switch (code) {
+    case KNOWN_ERROR_CODES.PAIR_NOT_FOUND:
+      return (
+        'El par va con las dos monedas juntas, como BTCUSDT, y no con el identificador ' +
+        'de una sola (bitcoin). Repetir el mismo pedido no cambia el resultado.'
+      );
+
+    case KNOWN_ERROR_CODES.NO_CURRENT_CANDLES:
+      return (
+        'El par está bien escrito: lo que falta es su última vela cerrada, así que no hay ' +
+        'señal. No es un fallo de la consulta: decilo así, sin probar otros nombres ni ' +
+        'presentar una señal anterior como si fuera actual.'
+      );
+
+    case KNOWN_ERROR_CODES.PEGGED_PAIR:
+      return (
+        'El par está bien escrito: las dos monedas siguen al dólar, así que no hay tendencia ' +
+        'que leer ni señal que dar. No es un fallo de la consulta: decilo así, sin probar ' +
+        'otros nombres. Reintentar no lo cambia.'
+      );
+
+    default:
+      return 'Revisá el identificador: puede no existir o estar escrito distinto.';
+  }
+}
+
 function describeHttpError(response: ApiResponse, body: ApiErrorBody | undefined): string {
   const apiMessage = messageOf(body) ?? 'La API respondió un error.';
 
@@ -152,7 +196,7 @@ function describeHttpError(response: ApiResponse, body: ApiErrorBody | undefined
         `${apiMessage}\n\n` +
         'Falta una API key válida. Se configura en la variable de entorno ' +
         `CRYPTOCAPI_API_KEY de la configuración MCP del agente. Prueba gratuita de 14 días en ${TRIAL_URL}. ` +
-        'Sin registro, la key pública demo_btc_eth_public sirve Radar y Quant Plus para bitcoin y ethereum.'
+        SIN_REGISTRO
       );
 
     case 403:
@@ -188,6 +232,9 @@ function describeHttpError(response: ApiResponse, body: ApiErrorBody | undefined
         return (
           `${apiMessage}\n\n` +
           'La key pública de demostración sirve análisis solo para bitcoin y ethereum. ' +
+          // Sin esta línea, quien pide get_signal("bitcoin") lee que bitcoin sí
+          // está permitido y no entiende por qué falló.
+          'En get_signal esos dos se piden como par: BTCUSDT y ETHUSDT. ' +
           'Para cualquier otro activo hace falta una key propia, con prueba de 14 días en ' +
           `${TRIAL_URL}. Reintentar con otra moneda va a fallar igual.`
         );
@@ -229,8 +276,8 @@ function describeHttpError(response: ApiResponse, body: ApiErrorBody | undefined
           `${apiMessage}\n\n` +
           'El problema es la API key en sí, no el plan: puede estar mal copiada, ' +
           'revocada o dada de baja. Se configura en la variable CRYPTOCAPI_API_KEY ' +
-          `de la configuración MCP del agente. Para sacar una nueva: ${TRIAL_URL}. Sin registro, ` +
-          'la key pública demo_btc_eth_public sirve Radar y Quant Plus para bitcoin y ethereum.'
+          `de la configuración MCP del agente. Para sacar una nueva: ${TRIAL_URL}. ` +
+          SIN_REGISTRO
         );
       }
 
@@ -249,10 +296,21 @@ function describeHttpError(response: ApiResponse, body: ApiErrorBody | undefined
     }
 
     case 404:
-      return `${apiMessage}\n\nRevisá el identificador: puede no existir o estar escrito distinto.`;
+      return `${apiMessage}\n\n${consejoPara404(body?.code)}`;
 
     default:
       if (response.status >= 500) {
+        // El único 5xx que dice qué pasó: Binance no le contestó a Quant Pro, y
+        // la API pide reintentar en unos segundos. Hasta la 1.0.5 caía en el
+        // texto de abajo, que dice lo contrario. Sin este `code`, el mensaje de
+        // un 5xx puede ser interno del servidor, así que no se muestra.
+        if (body?.code === KNOWN_ERROR_CODES.MARKET_DATA_UNAVAILABLE) {
+          return (
+            `${apiMessage}\n\n` +
+            'No es un problema de la key ni del par. Reintentá una vez, dentro de unos ' +
+            'segundos. Si vuelve a fallar, decí que ahora no hay señal, sin completarla por tu cuenta.'
+          );
+        }
         return (
           'La API de CryptoCapi devolvió un error interno. No es un problema de la key ' +
           'ni de los argumentos. Reintentar más tarde es razonable; reintentar ya, no.'

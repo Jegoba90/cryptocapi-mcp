@@ -199,6 +199,29 @@ test('get_signal manda el par en mayúsculas, get_signal y batch no se confunden
   }
 });
 
+test('un par sin señal llega como error, con su motivo y su code', async () => {
+  const { client, close } = await withServer({
+    '/v1/quant/USDCUSDT/signal': {
+      status: 404,
+      body: JSON.stringify({
+        status: 'error',
+        message: 'No signal for USDCUSDT: both sides are pegged to the dollar.',
+        code: 'PEGGED_PAIR',
+      }),
+    },
+  });
+  try {
+    const result = await client.callTool({ name: 'get_signal', arguments: { symbol: 'usdcusdt' } });
+    const text = textOf(result);
+
+    assert.equal((result as { isError?: boolean }).isError, true);
+    assert.ok(text.includes('both sides are pegged'), 'el motivo de la API no se puede perder');
+    assert.ok(text.endsWith('code: PEGGED_PAIR'), 'el agente ramifica por el code');
+  } finally {
+    await close();
+  }
+});
+
 test('los argumentos opcionales ausentes no viajan como "undefined"', async () => {
   const { client, api, close } = await withServer({
     '/v1/quant/market-scan': { status: 200, body: '{"results":[]}' },

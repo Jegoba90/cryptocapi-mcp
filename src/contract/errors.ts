@@ -51,4 +51,16 @@ export const KNOWN_ERROR_CODES = {
    * mezcla le dice a un cliente que pagó que nunca compró el motor.
    */
   PRODUCT_NOT_ACTIVE: 'PRODUCT_NOT_ACTIVE',
+  /**
+   * Por qué Quant Pro no tiene señal para un par. Los emite el motor desde
+   * `v1.3.1-quant` (`PEGGED_PAIR`, desde `v1.4.0-quant`), los tres primeros como
+   * 404 y el último como 503.
+   *
+   * Van uno por uno porque lo que corresponde hacer es distinto: corregir el
+   * par, decir que no hay señal, o volver a preguntar en unos segundos.
+   */
+  PAIR_NOT_FOUND: 'PAIR_NOT_FOUND',
+  NO_CURRENT_CANDLES: 'NO_CURRENT_CANDLES',
+  PEGGED_PAIR: 'PEGGED_PAIR',
+  MARKET_DATA_UNAVAILABLE: 'MARKET_DATA_UNAVAILABLE',
 } as const;

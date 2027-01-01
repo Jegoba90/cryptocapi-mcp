@@ -41,12 +41,12 @@
  *   npm run contrato
  *
  * Usa la key pública de demostración, así que no hace falta credencial. Eso
- * limita lo que se puede verificar —`get_signal` y `scan_market` solo se ven en
- * su forma 403— y está asumido: el 403 ES parte del contrato que el paquete
- * traduce, así que verificarlo tiene valor propio.
+ * limita lo que se puede verificar (`scan_market` solo se ve en su forma 403) y
+ * está asumido: el 403 ES parte del contrato que el paquete traduce, así que
+ * verificarlo tiene valor propio.
  *
- * Con una key paga en `CRYPTOCAPI_API_KEY` cubre además los caminos felices de
- * esos dos motores, pero no es requisito y el workflow programado no la usa.
+ * Con una key paga en `CRYPTOCAPI_API_KEY` cubre además el camino feliz de
+ * Market Scan, pero no es requisito y el workflow programado no la usa.
  *
  * Códigos de salida
  * -----------------
@@ -93,6 +93,11 @@ const SobreConSelloSchema = z
       })
       .loose(),
   })
+  .loose();
+
+/** El sobre de Quant Pro, que lleva el sello en la raíz de `data`. */
+const SobreQuantProSchema = z
+  .object({ data: z.object({ audit_trail: z.record(z.string(), z.unknown()) }).loose() })
   .loose();
 
 /** El sobre de `/quant/batch`: solo interesa que traiga filas. */
@@ -244,6 +249,33 @@ await check('Quant Plus trae el sello reproducible con su vector de entrada', as
   return `input_vector de ${vector.length} valores`;
 });
 
+await check('Quant Pro trae su output_seal, o nombra el pase que falta', async () => {
+  const r = await pedir('/quant/BTCUSDT/signal');
+  if (r.status === 403 && KEY !== DEMO_API_KEY) {
+    // Una key propia de otro motor: lo correcto es que diga cuál falta. Sin
+    // `required_product` el tool no puede nombrarlo, que es su razón de ser.
+    const cuerpo = errorDe(r.data);
+    assert(
+      cuerpo.code === KNOWN_ERROR_CODES.PRODUCT_NOT_INCLUDED,
+      `code esperado PRODUCT_NOT_INCLUDED, vino ${JSON.stringify(cuerpo.code)}`
+    );
+    assert(
+      cuerpo.required_product === 'quant',
+      `required_product esperado 'quant', vino ${JSON.stringify(cuerpo.required_product)}`
+    );
+    return `key sin el pase: required_product=${cuerpo.required_product}`;
+  }
+  // La demo lo abre desde el 2026-11-06. Si el backend lo revierte, el README y
+  // la descripción de get_signal pasan a mentir, y hay que corregirlos.
+  assert(r.status === 200, `se esperaba 200 y vino ${r.status}: el alcance de la demo key cambió`);
+  const sobre = SobreQuantProSchema.safeParse(r.data);
+  assert(sobre.success, 'no hay data.audit_trail: el sobre de Quant Pro cambió de forma');
+  const v = AuditTrailSchema.safeParse(sobre.data.data.audit_trail);
+  assert(v.success, `el schema lo rechaza: ${JSON.stringify(v.error?.issues)}`);
+  assert(v.data.seal_type === 'output_seal', `seal_type inesperado: ${String(v.data.seal_type)}`);
+  return `seal_type=${v.data.seal_type}, ${String(v.data.engine_version)}`;
+});
+
 console.log('\nErrores — lo que el paquete traduce');
 
 await check('El 403 de moneda restringida trae el code PLANO', async () => {
@@ -259,21 +291,16 @@ await check('El 403 de moneda restringida trae el code PLANO', async () => {
   return 'code plano';
 });
 
-await check('get_signal cerrado nombra el motor que falta', async () => {
-  const r = await pedir('/quant/BTCUSDT/signal');
-  if (r.status === 200) return 'key con Quant Pro: camino feliz, no hay 403 que verificar';
-  assert(r.status === 403, `se esperaba 403 o 200 y vino ${r.status}`);
+await check('get_signal con la demo no pasa de sus dos pares', async () => {
+  if (KEY !== DEMO_API_KEY) return 'key propia: no aplica';
+  const r = await pedir('/quant/SOLUSDT/signal');
+  assert(r.status === 403, `se esperaba 403 y vino ${r.status}: el alcance de la demo key cambió`);
   const cuerpo = errorDe(r.data);
   assert(
-    cuerpo.code === KNOWN_ERROR_CODES.PRODUCT_NOT_INCLUDED,
-    `code esperado PRODUCT_NOT_INCLUDED, vino ${JSON.stringify(cuerpo.code)}`
+    cuerpo.code === KNOWN_ERROR_CODES.DEMO_COIN_RESTRICTED,
+    `code esperado DEMO_COIN_RESTRICTED, vino ${JSON.stringify(cuerpo.code)}`
   );
-  // Sin esto el tool no puede decir QUÉ pase falta, que es su razón de ser.
-  assert(
-    cuerpo.required_product === 'quant',
-    `required_product esperado 'quant', vino ${JSON.stringify(cuerpo.required_product)}`
-  );
-  return `required_product=${cuerpo.required_product}`;
+  return 'SOLUSDT: code plano';
 });
 
 await check('scan_market cerrado nombra su propio motor', async () => {

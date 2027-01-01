@@ -13,6 +13,20 @@ usabilidad para agentes cierra con la 0.2.5.
 
 ---
 
+## Preparado el 2027-01-01, para la próxima versión
+
+| Qué era | Cómo queda |
+| :--- | :--- |
+| El README, `server.json`, la descripción de `get_signal`, dos mensajes de error y el aviso de arranque decían que la demo no abre Quant Pro | La abre para `BTCUSDT` y `ETHUSDT` desde el 2026-11-06. Medido de nuevo con la 1.0.5 publicada, herramienta por herramienta |
+| A todo 404 se le agregaba «revisá el identificador» | Cada `code` de Quant Pro tiene su consejo. Con `NO_CURRENT_CANDLES` y `PEGGED_PAIR` el par está bien escrito, y el agente tiene que decir que no hay señal en vez de probar otros nombres |
+| El `503 MARKET_DATA_UNAVAILABLE` salía como «error interno» y «reintentar ya, no» | Sale con el mensaje de la API, que pide reintentar en unos segundos. Los demás 5xx siguen sin mostrar el suyo, que puede ser interno del servidor |
+| `get_insight` decía que con la demo la respuesta es siempre la alpha, aunque se pida `pulse` | Es falso si se pide `view="pulse"`: vuelve el resumen público, sin sello y para cualquier moneda. Ver «`view=pulse` no mira la key», más abajo |
+| `scan_market` no nombraba `closed_day` ni `live` | Los nombra, y dice que son momentos distintos |
+| El chequeo de contrato daba `get_signal` por cerrado | Verifica la respuesta con la demo: el `output_seal` contra el schema copiado, y el 403 fuera de los dos pares |
+| `get_signal` y `batch_signals` figuraban como «mismo motor» | Son dos: Quant Pro y Quant Plus |
+
+Es un parche por el criterio del README: textos y mensajes de error, mismas herramientas y mismos parámetros.
+
 ## Cerrado el 2026-10-27, con la 1.0.1
 
 | Qué era | Cómo cerró |
@@ -122,14 +136,16 @@ nada. Que `main` vaya adelante de npm por eso no es un olvido.
 
 ### Lo que el chequeo de contrato no alcanza
 
-`npm run contrato` corre con la demo key, así que `get_signal` y `scan_market`
-solo se verifican en su forma 403, y del enum de sellos queda sin ver
-`output_seal`.
+`npm run contrato` corre con la demo key, así que `scan_market` solo se verifica
+en su forma 403. Tampoco se ven los códigos de un par sin señal
+(`PAIR_NOT_FOUND`, `NO_CURRENT_CANDLES`, `PEGGED_PAIR`): la demo frena antes, en
+su lista de dos pares. Los tres sellos sí se ven, desde que la demo abre Quant
+Pro.
 
-Cubrir los caminos felices de esos dos motores requiere pasarle una key paga en
-`CRYPTOCAPI_API_KEY`. Se puede, con un secret del repo y una rama del workflow,
-pero mete una credencial de pago en CI para verificar un camino que hoy nadie
-reportó roto. **La decisión queda escrita, no tomada.**
+Cubrir lo que falta requiere pasarle una key paga en `CRYPTOCAPI_API_KEY`. Se
+puede, con un secret del repo y una rama del workflow, pero mete una credencial
+de pago en CI para verificar un camino que hoy nadie reportó roto. **La decisión
+queda escrita, no tomada.**
 
 ---
 
@@ -151,6 +167,23 @@ Encontradas el 2026-09-28 y anotadas donde se arreglan, en
   4.000 por hora a un integrador PRO al que se le prometen 10.000. El MCP ya
   traduce bien el 429; lo que falta es que el límite exista en la documentación
   o deje de aplicarse a las keys autenticadas.
+
+### `view=pulse` no mira la key
+
+Medido el 2027-01-01. Con `view=pulse` en la URL, la API responde antes de leer
+la key: trata el pedido como público. Dos efectos en este paquete:
+
+- Con la demo, `get_insight(view="pulse")` da el resumen sin sello para
+  cualquier moneda, también fuera de bitcoin y ethereum.
+- Con `engine="quant_plus"`, que no tiene vista pulse, da
+  `403 Deep Alpha view requires a PRO plan.`, sin `code`. Por cómo está escrito
+  el middleware le pasa también a una key que pagó Quant Plus, y el mensaje que
+  le llega al agente («no es un problema de los argumentos») es justo lo
+  contrario de lo que pasa.
+
+La descripción del tool ya avisa de las dos cosas. Que la API no valide la key en
+esa vista está anotado en el GO/NO-GO del repo principal (§14) como decisión de
+producto sin tomar. Si se resuelve ahí, hay que volver a esta descripción.
 
 ### La portada nombra el MCP, pero no trae el JSON para instalarlo
 

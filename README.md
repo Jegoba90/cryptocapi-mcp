@@ -91,8 +91,8 @@ codex mcp add cryptocapi -- npx -y @cryptocapi/mcp
 runs locally, over stdio.
 
 With that you can already ask your agent about Bitcoin or Ethereum and get the
-analysis signed by the two engines that sign it. How far the demo goes is
-covered [below](#try-it-without-signing-up).
+analysis signed by all three engines. How far the demo goes is covered
+[below](#try-it-without-signing-up).
 
 Using it with Claude for trading analysis? The guide
 [Trading bot with Claude, without made-up prices](https://www.cryptocapi.com/guias/bot-de-trading-con-claude)
@@ -124,7 +124,7 @@ There are five rows for four tools because **`get_insight` is the door to two en
 
 **Each engine is bought separately, so having one does not unlock the others.** The descriptions name the engine that is needed, not a generic "PRO", so the agent doesn't waste attempts on tools its key can't open. When it tries anyway, the error tells it which pass is missing and which one it has, instead of a bare 403.
 
-Watch out for a format detail that trips agents up: `get_signal` takes a **trading pair** (`BTCUSDT`) and `batch_signals` takes **coin identifiers** (`bitcoin`). Same engine, two formats, and each field spells it out in its schema.
+Watch out for a format detail that trips agents up: `get_signal` takes a **trading pair** (`BTCUSDT`) and `batch_signals` takes **coin identifiers** (`bitcoin`). Two engines, two formats, and each field spells it out in its schema.
 
 ## Try it without signing up
 
@@ -144,19 +144,19 @@ The default configuration uses the public demo key. No account needed.
 
 The `env` is optional: **with no variable at all, the package falls back to the public demo key on its own**, so `command` and `args` are enough.
 
-**What the demo key reaches, measured on 2026-08-30 against the published version:**
+**What the demo key reaches, measured on 2027-01-01 against the published version:**
 
 | Engine | Tool | With the demo key |
 |---|---|---|
-| Radar | `get_insight` | ✅ **bitcoin and ethereum only**, always in the `alpha` view with a seal, even if you ask for `pulse` |
-| Quant Plus | `get_insight?engine=quant_plus` | ✅ **bitcoin and ethereum only**, reproducible seal with `input_vector` |
-| Quant Plus | `batch_signals` | ✅ **bitcoin and ethereum only**, same reach as `get_insight` |
-| Quant Pro | `get_signal` | ❌ closed, for any pair |
+| Radar | `get_insight` | ✅ **bitcoin and ethereum only**, in the `alpha` view with a seal. Leave `view` out: `pulse` returns the public summary, with no seal |
+| Quant Plus | `get_insight?engine=quant_plus` | ✅ **bitcoin and ethereum only**, reproducible seal with `input_vector`. There is no `pulse` view here: asking for it returns 403 |
+| Quant Plus | `batch_signals` | ✅ **bitcoin and ethereum only**. A batch with any other coin is rejected whole |
+| Quant Pro | `get_signal` | ✅ **`BTCUSDT` and `ETHUSDT` only**, with its seal. The demo answer can be up to 5 minutes old |
 | Market Scan | `scan_market` | ❌ closed, for any strategy |
 
-The closed ones **don't fail because of the coin, they always fail**: `get_signal` with `BTCUSDT`, Bitcoin's pair, also returns 403. The bitcoin-and-ethereum restriction applies to `get_insight` and `batch_signals`, nothing else.
+Any other coin or pair returns a 403 with `code: DEMO_COIN_RESTRICTED`. `scan_market` **doesn't fail because of the coin, it always fails**: Market Scan asks for its own pass.
 
-So in a first session, `get_insight` and `batch_signals` answer, and they show the product: the signed analysis, on Bitcoin, from the two engines that sign it.
+So in a first session three of the four tools answer, and they show the product: the signed analysis, on Bitcoin, from all three engines.
 
 **To try all three engines and Market Scan with no coin limit** you need the free 14-day trial at https://www.cryptocapi.com. That key opens everything while it lasts.
 

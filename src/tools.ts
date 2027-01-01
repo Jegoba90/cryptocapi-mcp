@@ -9,8 +9,8 @@
  * 1. **No son 1:1 con los endpoints.** Se modelan para el agente, y eso incluye
  *    absorber las trampas de formato de la API, que son la causa más probable de
  *    que un agente falle: `get_signal` toma un par de trading (`BTCUSDT`) y
- *    `batch_signals` toma identificadores de moneda (`bitcoin`). Mismo motor,
- *    formatos distintos. Los input schemas lo dicen en el texto de cada campo.
+ *    `batch_signals` toma identificadores de moneda (`bitcoin`). Dos motores,
+ *    dos formatos. Los input schemas lo dicen en el texto de cada campo.
  *
  * 2. **La descripción nombra el motor que hace falta, no «PRO»** (§5.1). Desde
  *    el entitlement por motor, una key paga abre UNO de los tres tools de quant.
@@ -116,7 +116,10 @@ export function registerTools(server: McpServer, client: CryptoCapiClient): void
 
   // ---------------------------------------------------------------------------
   // Radar: la vista pulse no exige pase con una key free; alpha trae el sello y
-  // exige pase. Con la demo, el backend responde siempre alpha (PENDIENTES).
+  // exige pase. Con la demo y sin `view`, el backend responde alpha. Con
+  // `view=pulse` en la URL ni mira la key: responde el resumen público, sin
+  // sello y para cualquier moneda. Quant Plus no tiene esa vista, y el mismo
+  // pedido da 403. Medido el 2027-01-01 (PENDIENTES).
   // ---------------------------------------------------------------------------
 
   server.registerTool(
@@ -127,10 +130,10 @@ export function registerTools(server: McpServer, client: CryptoCapiClient): void
         'Análisis de un activo con un motor de CryptoCapi: Radar (por defecto) o Quant Plus. La vista "pulse" ' +
         'no exige pase con una key del plan free. La vista "alpha" trae el análisis profundo ' +
         'con el audit_trail y su protocol_hash, que es el sello del cálculo, y requiere el pase ' +
-        'Radar Alpha (o Quant Plus si se pide engine="quant_plus"). Con la key pública de ' +
-        'demostración, que es la que se usa si no se configura otra, solo responden bitcoin y ' +
-        'ethereum, en cualquier vista, y la respuesta es siempre la alpha: otra moneda da 403 ' +
-        'aunque se pida "pulse". ' +
+        'Radar Alpha (o Quant Plus si se pide engine="quant_plus", que no tiene vista "pulse": ' +
+        'pedirla da 403). Con la key pública de demostración, que es la que se usa si no se ' +
+        'configura otra, no pongas `view`: bitcoin y ethereum responden la alpha, con su sello, ' +
+        'y otra moneda da 403. Con "pulse" vuelve solo el resumen público, sin sello. ' +
         'Al leer la respuesta: `z_score` mide el MOVIMIENTO del último día cerrado (UTC), no el ' +
         'del día en curso, contra los movimientos pasados, y la posición en Bandas de Bollinger ' +
         '(`band_position`) mide el NIVEL de precio contra su rango. Son ejes distintos: precio en ' +
@@ -165,7 +168,11 @@ export function registerTools(server: McpServer, client: CryptoCapiClient): void
         view: z
           .enum(['pulse', 'alpha'])
           .optional()
-          .describe('"pulse" no exige pase con una key free; "alpha" trae el sello y requiere pase. Con la key de demostración la respuesta es siempre alpha. Por defecto "pulse".'),
+          .describe(
+            '"pulse" es el resumen público, sin sello; "alpha" trae el sello y requiere pase. ' +
+              'Por defecto "pulse", salvo con la key de demostración, que sin `view` responde ' +
+              'alpha. Con engine="quant_plus" no pidas "pulse": da 403.'
+          ),
         engine: z
           .enum(['radar', 'quant_plus'])
           .optional()
@@ -186,9 +193,13 @@ export function registerTools(server: McpServer, client: CryptoCapiClient): void
     {
       title: 'Señal de Quant Pro',
       description:
-        'Señal cuantitativa para un par de trading. Requiere el pase Quant Pro: ningún otro ' +
-        'motor lo habilita. Ojo con el formato, que no es el mismo que en las otras ' +
-        'herramientas: acá va el par ("BTCUSDT"), no el identificador de moneda ("bitcoin").',
+        'Señal cuantitativa para un par de trading, calculada sobre sus últimas velas cerradas ' +
+        'en Binance. Requiere el pase Quant Pro, que ningún otro motor incluye. La excepción es ' +
+        'la key pública de demostración, que abre BTCUSDT y ETHUSDT. Ojo con el formato, que no ' +
+        'es el mismo que en las otras herramientas: acá va el par ("BTCUSDT"), no el ' +
+        'identificador de moneda ("bitcoin"). Un par que Binance ya no opera, o de dos ' +
+        'stablecoins, no tiene señal: vuelve un error que dice por qué, con su `code`, y esa es ' +
+        'la respuesta correcta. Decilo así y no completes el hueco por tu cuenta.',
       inputSchema: {
         symbol: z
           .string()
@@ -240,7 +251,9 @@ export function registerTools(server: McpServer, client: CryptoCapiClient): void
         'es un día anómalo). No es un camino hacia una señal: el z del día siguiente se mide de ' +
         'nuevo, y en la mayoría de los días el primero queda lejos de su umbral. ' +
         'Cada fila trae `last_close_date` (el día UTC que miden sus números) y el ' +
-        '`protocol_hash` y la `engine_version` de la lectura de Quant Plus que ordena. Las ' +
+        '`protocol_hash` y la `engine_version` de la lectura de Quant Plus que ordena. ' +
+        '`closed_day` tiene el cambio de ese día y `live`, el precio de ahora: son momentos ' +
+        'distintos, así que una fila puede salir `bullish` con el precio en baja. Las ' +
         'stablecoins entran solo con la paridad rota (PEG_BROKEN), medidas por su distancia ' +
         'al dólar. ' +
         'Requiere el pase Market Scan, que se vende aparte de Quant Plus aunque el ranking ' +
