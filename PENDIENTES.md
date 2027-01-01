@@ -13,9 +13,9 @@ usabilidad para agentes cierra con la 0.2.5.
 
 ---
 
-## Preparado el 2027-01-01, para la próxima versión
+## Cerrado el 2027-01-01, con la 1.0.6
 
-| Qué era | Cómo queda |
+| Qué era | Cómo cerró |
 | :--- | :--- |
 | El README, `server.json`, la descripción de `get_signal`, dos mensajes de error y el aviso de arranque decían que la demo no abre Quant Pro | La abre para `BTCUSDT` y `ETHUSDT` desde el 2026-11-06. Medido de nuevo con la 1.0.5 publicada, herramienta por herramienta |
 | A todo 404 se le agregaba «revisá el identificador» | Cada `code` de Quant Pro tiene su consejo. Con `NO_CURRENT_CANDLES` y `PEGGED_PAIR` el par está bien escrito, y el agente tiene que decir que no hay señal en vez de probar otros nombres |
